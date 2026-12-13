@@ -108,7 +108,26 @@ dialog .g2 .btn{margin-top:0}
 .doc .dnn{display:block;white-space:normal;overflow-wrap:anywhere;font-size:.92em}
 .doc td.dnt .ltr{white-space:nowrap;overflow-wrap:normal}
 .fsample{margin-top:10px;padding:10px 12px;border:1px dashed var(--bd);border-radius:8px;background:#fff;color:#000;line-height:1.7}
-@media (pointer:coarse){[data-a=delrow],[data-a=moveField],[data-a=delField]{min-height:42px;min-width:56px}.rowh{align-items:center}}
+.ci2{border:1px solid var(--bd);border-radius:12px;padding:8px 10px;margin:8px 0;background:#fff}
+.ci2.off{background:#f3f5f4}.ci2.off .ren{color:var(--mu)}
+.ci2-top{display:flex;gap:10px;align-items:center}
+.ci2-vis{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mu);flex:none;min-width:42px;cursor:pointer}
+.ci2-vis input{width:24px;height:24px;margin:0}
+.ci2 input.ren{flex:1;min-width:0;font-size:16px;padding:9px 10px;border:1.5px solid var(--bd);border-radius:10px;min-height:44px;background:#fff;color:var(--tx)}
+.ci2-act{display:flex;align-items:center;gap:8px;margin-top:8px}
+.ci2-act .sp{flex:1;min-width:0}
+.ci2-act .tag{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;padding:2px 6px}
+.ci2-act button{flex:none}
+.mvb{min-width:40px;min-height:40px;border:1.5px solid var(--bd);background:#fff;border-radius:10px;color:var(--g);font-size:15px;cursor:pointer}
+.mvb:disabled{opacity:.3;cursor:default}
+.delb{min-height:40px;padding:0 12px;border:1.5px solid var(--er);color:var(--er);background:#fff;border-radius:10px;font-size:14px;cursor:pointer;white-space:nowrap}
+.addbox{border:1.5px dashed var(--bd);border-radius:12px;padding:10px;margin-top:12px}
+.addbox>input{width:100%;font-size:16px;min-height:44px;padding:9px 10px;border:1.5px solid var(--bd);border-radius:10px;background:#fff;color:var(--tx)}
+.addrow{display:flex;gap:8px;margin-top:8px}
+.addrow select{flex:1;min-width:0;font-size:15px;padding:8px;min-height:44px;border:1.5px solid var(--bd);border-radius:10px;background:#fff}
+@media (max-width:480px){.tbset{grid-template-columns:1fr}}
+@media (max-width:340px){.ci2-act{flex-wrap:wrap}.ci2-act .tag{flex:1 0 100%}}
+@media (pointer:coarse){[data-a=delrow]{min-height:42px;min-width:56px}.rowh{align-items:center}}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 #printRoot{display:none}
 @media print{
@@ -781,15 +800,15 @@ function readDest() {
 /* =====================================================================
    8) الإعدادات وتخصيص النموذج
    ===================================================================== */
-const TYPE_LABEL = { dnote: 'تاريخ + ملاحظة', text: 'نص', date: 'تاريخ', nid: 'رقم قومي', num: 'أرقام', tel: 'تليفون', select: 'قائمة' };
+const TYPE_LABEL = { dnote: 'تاريخ+ملاحظة', text: 'نص', date: 'تاريخ', nid: 'رقم قومي', num: 'أرقام', tel: 'تليفون', select: 'قائمة' };
 const ADD_TYPES = ['text', 'date', 'dnote', 'nid', 'num', 'tel'];
 
 function csBody(s) {
   const items = itemsOf(s);
   return `<label class="fld"><span>اسم القسم</span><input data-cs="secTitle" data-s="${s.id}" value="${esc(s.title)}"></label>
     ${s.type === 'table' ? `<div class="tbset"><label class="fld"><span>سطور جاهزة عند إنشاء وثيقة جديدة<small>0 = بدون</small></span><input type="number" min="0" max="30" inputmode="numeric" data-cs="defRows" data-s="${s.id}" value="${s.defRows || 0}"></label><label class="fld"><span>أقل عدد سطور في الطباعة<small>سطور فارغة للكتابة بخط اليد، 0 = بدون</small></span><input type="number" min="0" max="30" inputmode="numeric" data-cs="printRows" data-s="${s.id}" value="${s.printRows || 0}"></label></div>` : ''}
-    ${items.map((f, k) => `<div class="ci"><input type="checkbox" data-cs="fVis" data-s="${s.id}" data-f="${f.id}" ${f.hidden ? '' : 'checked'} aria-label="إظهار"><input class="ren" data-cs="fRen" data-s="${s.id}" data-f="${f.id}" value="${esc(f.label)}"><span class="tag">${TYPE_LABEL[f.type] || 'نص'}</span><button class="lnk mv" data-a="moveField" data-d="-1" data-s="${s.id}" data-f="${f.id}" aria-label="تقديم"${k === 0 ? ' disabled' : ''}>▲</button><button class="lnk mv" data-a="moveField" data-d="1" data-s="${s.id}" data-f="${f.id}" aria-label="تأخير"${k === items.length - 1 ? ' disabled' : ''}>▼</button>${f.custom || s.type === 'table' ? `<button class="lnk danger" data-a="delField" data-s="${s.id}" data-f="${f.id}">حذف</button>` : ''}</div>`).join('')}
-    <div class="ci add"><input id="nl-${s.id}" placeholder="اسم ${s.type === 'table' ? 'عمود' : 'حقل'} جديد"><select id="nt-${s.id}">${ADD_TYPES.map(t => `<option value="${t}">${TYPE_LABEL[t]}</option>`).join('')}</select><button class="btn" data-a="addField" data-s="${s.id}">＋ إضافة</button></div>
+    ${items.map((f, k) => `<div class="ci2${f.hidden ? ' off' : ''}"><div class="ci2-top"><label class="ci2-vis"><input type="checkbox" data-cs="fVis" data-s="${s.id}" data-f="${f.id}" ${f.hidden ? '' : 'checked'}><span>إظهار</span></label><input class="ren" data-cs="fRen" data-s="${s.id}" data-f="${f.id}" value="${esc(f.label)}" aria-label="اسم ${s.type === 'table' ? 'العمود' : 'الحقل'}"></div><div class="ci2-act"><span class="tag">${TYPE_LABEL[f.type] || 'نص'}</span><span class="sp"></span><button class="mvb" data-a="moveField" data-d="-1" data-s="${s.id}" data-f="${f.id}" aria-label="تقديم"${k === 0 ? ' disabled' : ''}>▲</button><button class="mvb" data-a="moveField" data-d="1" data-s="${s.id}" data-f="${f.id}" aria-label="تأخير"${k === items.length - 1 ? ' disabled' : ''}>▼</button>${f.custom || s.type === 'table' ? `<button class="delb" data-a="delField" data-s="${s.id}" data-f="${f.id}">حذف</button>` : ''}</div></div>`).join('')}
+    <div class="addbox"><input id="nl-${s.id}" placeholder="اسم ${s.type === 'table' ? 'عمود' : 'حقل'} جديد"><div class="addrow"><select id="nt-${s.id}">${ADD_TYPES.map(t => `<option value="${t}">${TYPE_LABEL[t]}</option>`).join('')}</select><button class="btn" data-a="addField" data-s="${s.id}">＋ إضافة</button></div></div>
     ${s.custom ? `<button class="lnk danger" data-a="delSection" data-s="${s.id}">حذف هذا القسم بالكامل</button>` : ''}`;
 }
 function csHTML(s) {
@@ -1326,7 +1345,7 @@ document.addEventListener('change', e => {
   const s = secOf(t.dataset.s); if (!s) return;
   if (EMPLOYEE_MODE && s.id === 'emp' && (t.dataset.cs === 'secVis' || (t.dataset.cs === 'fVis' && lockedF(t.dataset.f)))) { t.checked = true; toast('بيانات الموظف الأساسية لا يمكن إخفاؤها'); return; }
   if (t.dataset.cs === 'secVis') { s.hidden = !t.checked; saveSchema(); }
-  if (t.dataset.cs === 'fVis') { const f = itemsOf(s).find(x => x.id === t.dataset.f); if (f) { f.hidden = !t.checked; saveSchema(); } }
+  if (t.dataset.cs === 'fVis') { const f = itemsOf(s).find(x => x.id === t.dataset.f); if (f) { f.hidden = !t.checked; saveSchema(); const c2 = t.closest('.ci2'); if (c2) c2.classList.toggle('off', f.hidden); } }
 });
 window.addEventListener('afterprint', () => { $('#printRoot').innerHTML = ''; });
 
