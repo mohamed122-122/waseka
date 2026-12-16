@@ -85,7 +85,7 @@ dialog .g2 .btn{margin-top:0}
 .doc .sec{margin-bottom:12px}
 .doc .st{text-align:center;font-weight:800;font-size:calc(14px*var(--dk,1));margin:6px 0 4px;text-decoration:underline}
 .doc table{width:100%;border-collapse:collapse}
-.doc th,.doc td{border:1px solid #000;padding:4px 6px;vertical-align:middle;text-align:right;overflow-wrap:anywhere;height:26px}
+.doc th,.doc td{border:1px solid #000;padding:var(--cp,4px) 6px;vertical-align:middle;text-align:right;overflow-wrap:anywhere;height:var(--rh,26px)}
 .doc th{background:#ededed;font-weight:700}
 .doc table.tb{table-layout:fixed}
 .doc td.nw,.doc td.nw .ltr{white-space:nowrap;overflow-wrap:normal}
@@ -127,6 +127,8 @@ dialog .g2 .btn{margin-top:0}
 .addrow select{flex:1;min-width:0;font-size:15px;padding:8px;min-height:44px;border:1.5px solid var(--bd);border-radius:10px;background:#fff}
 @media (max-width:480px){.tbset{grid-template-columns:1fr}}
 @media (max-width:340px){.ci2-act{flex-wrap:wrap}.ci2-act .tag{flex:1 0 100%}}
+.pgest{background:#e6f0ed;border-radius:10px;padding:10px 12px;font-weight:700;color:var(--g2);margin-bottom:10px}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 @media (pointer:coarse){[data-a=delrow]{min-height:42px;min-width:56px}.rowh{align-items:center}}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 #printRoot{display:none}
@@ -211,8 +213,31 @@ function splitDateNote(raw) {
 const FONT_LIST = [['default', 'خط الجهاز (الافتراضي)'], ['cairo', 'Cairo — حديث واضح'], ['tajawal', 'Tajawal — حديث خفيف'], ['naskh', 'Noto Naskh — نسخ تقليدي']];
 const FONT_FAM = { cairo: 'WK Cairo', tajawal: 'WK Tajawal', naskh: 'WK Naskh' };
 const FONT_STACK = { cairo: "'WK Cairo',Tahoma,Arial,sans-serif", tajawal: "'WK Tajawal',Tahoma,Arial,sans-serif", naskh: "'WK Naskh','Traditional Arabic','Times New Roman',serif" };
+const rowMinOf = () => Math.min(40, Math.max(14, parseInt(settings.rowMin, 10) || 26));
+const cellPadOf = () => { const v = parseInt(settings.cellPad, 10); return Number.isFinite(v) ? Math.min(8, Math.max(0, v)) : 4; };
+const secStyle = s => { let v = ''; if (s.rowMin) v += `--rh:${Math.min(40, Math.max(14, +s.rowMin || 26))}px;`; if (s.cellPad !== undefined && s.cellPad !== '' && s.cellPad !== null) v += `--cp:${Math.min(8, Math.max(0, +s.cellPad || 0))}px;`; return v ? ` style="${v}"` : ''; };
+const DENS = { comfy: [26, 4], mid: [22, 3], tight: [18, 2] };
+let _pgT = null;
+function schedulePages() { clearTimeout(_pgT); _pgT = setTimeout(updPages, 220); }
+async function updPages() {
+  const el = document.getElementById('pgEst'); if (!el) return;
+  const rec = cur() || Object.values(records).sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
+  if (!rec) { el.textContent = 'أنشئ وثيقة (أو استورد واحدة) ليظهر هنا عدد الصفحات المتوقع.'; return; }
+  const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-10000px;top:0;width:718px;background:#fff';
+  host.innerHTML = docHTML(rec); document.body.appendChild(host);
+  try {
+    await loadDocFont(); await new Promise(r => requestAnimationFrame(r));
+    const n = planPages(host.firstElementChild).pages.length;
+    el.innerHTML = `الوثيقة الحالية (${esc((rec.data.emp && rec.data.emp.name) || 'بدون اسم')}) ≈ <b>${n}</b> ${n === 1 ? 'صفحة' : n === 2 ? 'صفحتان' : 'صفحات'}`;
+  } catch (e) { el.textContent = ''; } finally { host.remove(); }
+}
+function updDens() {
+  const a = document.getElementById('rhv'), b = document.getElementById('cpv'), r1 = document.querySelector('[data-set="rowMin"]'), r2 = document.querySelector('[data-set="cellPad"]');
+  if (a) a.textContent = rowMinOf(); if (b) b.textContent = cellPadOf(); if (r1) r1.value = rowMinOf(); if (r2) r2.value = cellPadOf();
+  schedulePages();
+}
 const fontSizeOf = () => Math.min(16, Math.max(9, parseFloat(settings.fontSize) || 12));
-const fontStyle = () => `--dk:${(fontSizeOf() / 12).toFixed(3)};${FONT_STACK[settings.fontFamily] ? 'font-family:' + FONT_STACK[settings.fontFamily] : ''}`;
+const fontStyle = () => `--dk:${(fontSizeOf() / 12).toFixed(3)};--rh:${rowMinOf()}px;--cp:${cellPadOf()}px;${FONT_STACK[settings.fontFamily] ? 'font-family:' + FONT_STACK[settings.fontFamily] : ''}`;
 function fontEmbedCSS() {
   const fam = FONT_FAM[settings.fontFamily], st = document.getElementById('wkfonts'); if (!fam || !st) return '';
   return st.textContent.split('@font-face').filter(x => x.includes(`'${fam}'`)).map(x => '@font-face' + x).join('');
@@ -328,7 +353,7 @@ const DEFAULT_SCHEMA = () => ({ rev: 2, sections: [
 ]});
 
 const DEFAULT_SETTINGS = {
-  company: '', companyPos: 'right', extra: '', title: 'وثيقة تعارف', formNo: 'نموذج رقم 3', email: '', whatsapp: '', fontFamily: 'default', fontSize: 12,
+  company: '', companyPos: 'right', extra: '', title: 'وثيقة تعارف', formNo: 'نموذج رقم 3', email: '', whatsapp: '', fontFamily: 'default', fontSize: 12, rowMin: 26, cellPad: 4,
   note: 'ملحوظة / تملئ وثيقة التعارف بعدد ( 2 ) نسخة لكل فرد أصل على الكومبيوتر'
 };
 
@@ -370,6 +395,7 @@ async function maybeLock() {
   const y = window.scrollY; render(); window.scrollTo(0, y); toast('تم تثبيت بيانات الهوية');
 }
 document.addEventListener('change', e => { const t = e.target; if (EMPLOYEE_MODE && t && t.dataset && t.dataset.s === 'emp' && (t.dataset.f === 'name' || t.dataset.f === 'nid')) { lockDeclined = false; setTimeout(maybeLock, 60); } });
+const canDelField = (s, f) => !(s.id === 'emp' && lockedF(f.id));
 const lockedF = id => id === 'name' || id === 'nid' || (!!EMP_IDENTITY && !!EMP_IDENTITY.code && id === 'code');
 const limitHit = () => EMPLOYEE_MODE && Object.keys(records).length >= 1;
 function showLimit() { openDialog(`<h3 style="margin:0 0 8px">وثيقة واحدة فقط</h3><p>مسموح بوثيقة واحدة فقط لكل موظف. لإنشاء وثيقة أخرى باسم أو بيانات جديدة برجاء الرجوع إلى إدارة الموارد البشرية.</p><button class="btn primary" data-a="dlgNo">حسنًا</button>`); }
@@ -462,6 +488,7 @@ function render() {
   const v = $('#view');
   ({ home: renderHome, edit: renderEdit, preview: renderPreview, settings: renderSettings })[state.view](v);
   refreshAddr();
+  if (state.view === 'settings') schedulePages();
   if (EMPLOYEE_MODE && state.view === 'edit') setTimeout(maybeLock, 700);
 }
 
@@ -595,7 +622,7 @@ function docForm(s, d) {
     if (f.wide || !g || g.wide) { rows += one(f); i++; }
     else { rows += `<tr><th>${esc(f.label)}</th>${tdv(f, d)}<th>${esc(g.label)}</th>${tdv(g, d)}</tr>`; i += 2; }
   }
-  return `<table><colgroup><col style="width:21%"><col style="width:29%"><col style="width:21%"><col style="width:29%"></colgroup>${rows}</table>`;
+  return `<table${secStyle(s)}><colgroup><col style="width:21%"><col style="width:29%"><col style="width:21%"><col style="width:29%"></colgroup>${rows}</table>`;
 }
 function docTable(s, rows) {
   const cols = s.cols.filter(c => !c.hidden);
@@ -610,7 +637,7 @@ function docTable(s, rows) {
     return Math.max(h, Math.min(mx, 34), 8); });
   const tot = wts.reduce((x, y) => x + y, 0) || 1;
   const cg = `<colgroup><col style="width:24px">${wts.map(w => `<col style="width:${(96 * w / tot).toFixed(1)}%">`).join('')}</colgroup>`;
-  return `<table class="tb">${cg}<tr><th class="m">م</th>${cols.map(c => `<th>${esc(c.plabel || c.label)}</th>`).join('')}</tr>` +
+  return `<table class="tb"${secStyle(s)}>${cg}<tr><th class="m">م</th>${cols.map(c => `<th>${esc(c.plabel || c.label)}</th>`).join('')}</tr>` +
     (filled.length ? filled.map((r, i) => `<tr><td>${i + 1}</td>${cols.map(c => tdv(c, r)).join('')}</tr>`).join('')
                    : (s.printRows > 0 ? '' : `<tr><td class="none" colspan="${cols.length + 1}">لا يوجد</td></tr>`)) +
     Array.from({ length: Math.max(0, Math.min(30, s.printRows || 0) - filled.length) }, (_, k) => `<tr><td>${filled.length + k + 1}</td>${cols.map(() => '<td></td>').join('')}</tr>`).join('') + '</table>';
@@ -806,8 +833,9 @@ const ADD_TYPES = ['text', 'date', 'dnote', 'nid', 'num', 'tel'];
 function csBody(s) {
   const items = itemsOf(s);
   return `<label class="fld"><span>اسم القسم</span><input data-cs="secTitle" data-s="${s.id}" value="${esc(s.title)}"></label>
+    <div class="tbset"><label class="fld"><span>ارتفاع الصف لهذا ${s.type === 'table' ? 'الجدول' : 'القسم'}<small>فارغ = حسب الإعداد العام (${rowMinOf()})</small></span><input type="number" min="14" max="40" inputmode="numeric" data-cs="secRowMin" data-s="${s.id}" value="${s.rowMin || ''}" placeholder="${rowMinOf()}"></label><label class="fld"><span>المسافة داخل الخلية<small>فارغ = حسب الإعداد العام (${cellPadOf()})</small></span><input type="number" min="0" max="8" inputmode="numeric" data-cs="secCellPad" data-s="${s.id}" value="${s.cellPad === undefined || s.cellPad === null ? '' : s.cellPad}" placeholder="${cellPadOf()}"></label></div>
     ${s.type === 'table' ? `<div class="tbset"><label class="fld"><span>سطور جاهزة عند إنشاء وثيقة جديدة<small>0 = بدون</small></span><input type="number" min="0" max="30" inputmode="numeric" data-cs="defRows" data-s="${s.id}" value="${s.defRows || 0}"></label><label class="fld"><span>أقل عدد سطور في الطباعة<small>سطور فارغة للكتابة بخط اليد، 0 = بدون</small></span><input type="number" min="0" max="30" inputmode="numeric" data-cs="printRows" data-s="${s.id}" value="${s.printRows || 0}"></label></div>` : ''}
-    ${items.map((f, k) => `<div class="ci2${f.hidden ? ' off' : ''}"><div class="ci2-top"><label class="ci2-vis"><input type="checkbox" data-cs="fVis" data-s="${s.id}" data-f="${f.id}" ${f.hidden ? '' : 'checked'}><span>إظهار</span></label><input class="ren" data-cs="fRen" data-s="${s.id}" data-f="${f.id}" value="${esc(f.label)}" aria-label="اسم ${s.type === 'table' ? 'العمود' : 'الحقل'}"></div><div class="ci2-act"><span class="tag">${TYPE_LABEL[f.type] || 'نص'}</span><span class="sp"></span><button class="mvb" data-a="moveField" data-d="-1" data-s="${s.id}" data-f="${f.id}" aria-label="تقديم"${k === 0 ? ' disabled' : ''}>▲</button><button class="mvb" data-a="moveField" data-d="1" data-s="${s.id}" data-f="${f.id}" aria-label="تأخير"${k === items.length - 1 ? ' disabled' : ''}>▼</button>${f.custom || s.type === 'table' ? `<button class="delb" data-a="delField" data-s="${s.id}" data-f="${f.id}">حذف</button>` : ''}</div></div>`).join('')}
+    ${items.map((f, k) => `<div class="ci2${f.hidden ? ' off' : ''}"><div class="ci2-top"><label class="ci2-vis"><input type="checkbox" data-cs="fVis" data-s="${s.id}" data-f="${f.id}" ${f.hidden ? '' : 'checked'}><span>إظهار</span></label><input class="ren" data-cs="fRen" data-s="${s.id}" data-f="${f.id}" value="${esc(f.label)}" aria-label="اسم ${s.type === 'table' ? 'العمود' : 'الحقل'}"></div><div class="ci2-act"><span class="tag">${TYPE_LABEL[f.type] || 'نص'}</span><span class="sp"></span><button class="mvb" data-a="moveField" data-d="-1" data-s="${s.id}" data-f="${f.id}" aria-label="تقديم"${k === 0 ? ' disabled' : ''}>▲</button><button class="mvb" data-a="moveField" data-d="1" data-s="${s.id}" data-f="${f.id}" aria-label="تأخير"${k === items.length - 1 ? ' disabled' : ''}>▼</button>${canDelField(s, f) ? `<button class="delb" data-a="delField" data-s="${s.id}" data-f="${f.id}">حذف</button>` : ''}</div></div>`).join('')}
     <div class="addbox"><input id="nl-${s.id}" placeholder="اسم ${s.type === 'table' ? 'عمود' : 'حقل'} جديد"><div class="addrow"><select id="nt-${s.id}">${ADD_TYPES.map(t => `<option value="${t}">${TYPE_LABEL[t]}</option>`).join('')}</select><button class="btn" data-a="addField" data-s="${s.id}">＋ إضافة</button></div></div>
     ${s.custom ? `<button class="lnk danger" data-a="delSection" data-s="${s.id}">حذف هذا القسم بالكامل</button>` : ''}`;
 }
@@ -827,6 +855,12 @@ function renderSettings(v) {
       <label class="fld"><span>حجم الخط: <b id="fsv">${fontSizeOf()}</b></span><input type="range" min="9" max="16" step="0.5" data-set="fontSize" value="${fontSizeOf()}"></label></div>
       <div class="fsample" id="fontSample" style="font-size:${fontSizeOf()}px;font-family:${FONT_STACK[settings.fontFamily] || 'inherit'}">نموذج للخط: أحمد محمود على زكي — 28006123456789 — 12/06/1980</div>
       <p class="muted small">الخط والحجم يطبَّقان على الوثيقة والـ PDF (الخطوط الثلاثة مدمجة في البرنامج فتظهر بنفس الشكل على أي جهاز).</p></div></section>
+    <section class="card"><div class="card-h static"><span>كثافة الجداول وعدد الصفحات</span></div><div class="card-b">
+      <div class="pgest" id="pgEst">…</div>
+      <div class="grid"><label class="fld"><span>ارتفاع الصف الأدنى: <b id="rhv">${rowMinOf()}</b> بكسل</span><input type="range" min="14" max="40" step="1" data-set="rowMin" value="${rowMinOf()}"></label>
+      <label class="fld"><span>المسافة داخل الخلية: <b id="cpv">${cellPadOf()}</b> بكسل</span><input type="range" min="0" max="8" step="1" data-set="cellPad" value="${cellPadOf()}"></label></div>
+      <div class="row3"><button class="btn" data-a="densPreset" data-v="comfy">مريح</button><button class="btn" data-a="densPreset" data-v="mid">متوسط</button><button class="btn" data-a="densPreset" data-v="tight">مضغوط</button></div>
+      <p class="muted small">قلّل الارتفاع والمسافة لتقليل عدد الصفحات. «مريح» هو الوضع الأصلي. لو عايز جدول أو قسم بارتفاع مختلف، افتحه من «تخصيص النموذج» وحدد له قيمة خاصة.</p></div></section>
     <section class="card"><div class="card-h static"><span>تخصيص النموذج: إضافة / حذف / إخفاء البيانات</span></div><div class="card-b">
       <p class="muted small">علّم أو الغِ العلامة لإظهار أو إخفاء أي قسم أو حقل (يؤثر على الشاشة والـ PDF). يمكنك تغيير الأسماء وإضافة حقول وأعمدة جديدة. البيانات المُدخلة سابقًا لا تُحذف عند الإخفاء.</p>
       <div id="csList">${schema.sections.map(csHTML).join('')}</div>
@@ -1287,6 +1321,7 @@ const actions = {
   exportOne() { const r = cur(); downloadBlob(new Blob([JSON.stringify(exportPayload([r], false))], { type: 'application/json' }), fileName(r).replace(/\.pdf$/, '.json')); },
   importFile() { if (limitHit()) return showLimit(); $('#fileIn').click(); },
   importOld() { $('#oldIn').click(); },
+  densPreset(b) { const p = DENS[b.dataset.v]; if (!p) return; settings.rowMin = p[0]; settings.cellPad = p[1]; saveSettings(); updDens(); },
   installApp() { if (_inst) { _inst.prompt(); _inst.userChoice.finally(() => { _inst = null; render(); }); } },
   addField(b) {
     const s = secOf(b.dataset.s), inp = $('#nl-' + s.id), label = inp.value.trim(); if (!label) { inp.focus(); return; }
@@ -1294,8 +1329,10 @@ const actions = {
     itemsOf(s).push(f); saveSchema(); refreshCS(s.id); toast('تمت الإضافة');
   },
   async delField(b) {
-    const s0 = secOf(b.dataset.s); if (s0 && s0.type === 'table' && itemsOf(s0).length <= 1) { toast('لا يمكن حذف آخر عمود في الجدول'); return; }
-    if (!await askConfirm(s0 && s0.type === 'table' ? 'حذف هذا العمود نهائيًا من الجدول؟ (البيانات المكتوبة فيه ستختفي من الشاشة والوثيقة. لإرجاعه استخدم «إعادة النموذج الأصلي» أو أضف عمودًا بنفس الاسم)' : 'حذف هذا الحقل نهائيًا؟', 'حذف')) return;
+    const s0 = secOf(b.dataset.s), f0 = s0 && itemsOf(s0).find(x => x.id === b.dataset.f);
+    if (s0 && f0 && !canDelField(s0, f0)) { toast('هذا الحقل أساسي ولا يمكن حذفه'); return; }
+    if (s0 && itemsOf(s0).length <= 1) { toast(s0.type === 'table' ? 'لا يمكن حذف آخر عمود في الجدول' : 'لا يمكن حذف آخر حقل في القسم'); return; }
+    if (!await askConfirm(s0 && s0.type === 'table' ? 'حذف هذا العمود نهائيًا من الجدول؟ (البيانات المكتوبة فيه ستختفي من الشاشة والوثيقة. لإرجاعه استخدم «إعادة النموذج الأصلي» أو أضف عمودًا بنفس الاسم)' : 'حذف هذا الحقل نهائيًا من الوثيقة؟ (لإرجاعه أضفه من جديد أو استخدم «إعادة النموذج الأصلي»)', 'حذف')) return;
     const s = secOf(b.dataset.s), arr = itemsOf(s), i = arr.findIndex(f => f.id === b.dataset.f); if (i > -1) arr.splice(i, 1);
     saveSchema(); refreshCS(s.id);
   },
@@ -1330,8 +1367,9 @@ const onInput = e => {
   const t = e.target;
   if (state.view === 'edit' && t.dataset.f && t.dataset.s && !t.dataset.cs) return onFieldInput(t);
   if (state.view === 'settings') {
-    if (t.dataset.set) { const k = t.dataset.set; settings[k] = k === 'fontSize' ? Math.min(16, Math.max(9, parseFloat(t.value) || 12)) : t.value; saveSettings(); if (k === 'fontSize' || k === 'fontFamily') updFontSample(); return; }
+    if (t.dataset.set) { const k = t.dataset.set; settings[k] = k === 'fontSize' ? Math.min(16, Math.max(9, parseFloat(t.value) || 12)) : k === 'rowMin' ? Math.min(40, Math.max(14, parseInt(t.value, 10) || 26)) : k === 'cellPad' ? Math.min(8, Math.max(0, parseInt(t.value, 10) || 0)) : t.value; saveSettings(); if (k === 'fontSize' || k === 'fontFamily') { updFontSample(); schedulePages(); } if (k === 'rowMin' || k === 'cellPad') updDens(); return; }
     const s = t.dataset.s && secOf(t.dataset.s); if (!s) return;
+    if (t.dataset.cs === 'secRowMin' || t.dataset.cs === 'secCellPad') { const key = t.dataset.cs === 'secRowMin' ? 'rowMin' : 'cellPad', v = String(t.value).trim(); if (v === '') delete s[key]; else { const n = parseInt(toWestern(v), 10); s[key] = key === 'rowMin' ? Math.min(40, Math.max(14, n || 26)) : Math.min(8, Math.max(0, isNaN(n) ? 4 : n)); } saveSchema(); schedulePages(); return; }
     if (t.dataset.cs === 'defRows' || t.dataset.cs === 'printRows') { s[t.dataset.cs] = Math.min(30, Math.max(0, parseInt(toWestern(t.value), 10) || 0)); saveSchema(); return; }
     if (t.dataset.cs === 'secTitle') { s.title = t.value; saveSchema(); const sm = $('#cs-' + s.id + ' summary'); if (sm) sm.lastChild.textContent = ' ' + t.value; }
     if (t.dataset.cs === 'fRen') { const f = itemsOf(s).find(x => x.id === t.dataset.f); if (f) { f.label = t.value; delete f.plabel; saveSchema(); } }
